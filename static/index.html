@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Agentic AI Studio — Interactive LangGraph multi-agent workflow builder with Human-in-the-Loop, reflection loops, and state checkpointing." />
+  <title>Agentic AI Studio · LangGraph</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500&family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+
+<div class="app-shell">
+
+  <!-- ===== HEADER ===== -->
+  <header class="app-header">
+    <div class="brand">
+      <div class="logo-mark">
+        <i class="fa-solid fa-diagram-project"></i>
+      </div>
+      <div class="brand-label">
+        <h1>Agentic AI Studio</h1>
+        <span class="engine-tag"><i class="fa-solid fa-share-nodes"></i> LangGraph Engine</span>
+      </div>
+    </div>
+
+    <div class="header-right">
+      <div class="status-pill">
+        <span class="status-dot" id="status-dot"></span>
+        <span id="status-text">Ready</span>
+      </div>
+
+      <button class="btn btn-ghost btn-sm" id="btn-inspector" title="Open State Inspector">
+        <i class="fa-solid fa-microscope"></i> Inspector
+      </button>
+
+      <button class="theme-toggle" id="btn-theme" title="Toggle dark / light mode" aria-label="Toggle theme">
+        <i class="fa-solid fa-moon" id="theme-icon"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- ===== WORKSPACE ===== -->
+  <main class="workspace">
+
+    <!-- LEFT: Controls -->
+    <section class="panel" aria-label="Workflow Control">
+      <div class="panel-head">
+        <h2><i class="fa-solid fa-sliders"></i> Workflow Control</h2>
+        <span class="thread-id" id="thread-label">No thread</span>
+      </div>
+
+      <div class="panel-body">
+
+        <div class="field">
+          <label for="task-input">Agent Prompt</label>
+          <textarea id="task-input" rows="4" placeholder="Describe the agentic task to execute…"></textarea>
+        </div>
+
+        <div>
+          <p class="section-label" style="margin-bottom:8px">Sample tasks</p>
+          <div class="presets" role="list">
+            <button class="preset-btn" role="listitem"
+              data-task="Build an autonomous LangGraph agent for real-time web research and Python data analysis.">
+              <i class="fa-solid fa-globe"></i>
+              <span>Multi-Agent Research workflow</span>
+            </button>
+            <button class="preset-btn" role="listitem"
+              data-task="Create a self-correcting coding agent that writes code, runs sandbox tests, and reflects on failures.">
+              <i class="fa-solid fa-code"></i>
+              <span>Self-Correcting Reflection loop</span>
+            </button>
+            <button class="preset-btn" role="listitem"
+              data-task="Design a financial agent workflow with Human-in-the-Loop breakpoint approval before executing trades.">
+              <i class="fa-solid fa-user-check"></i>
+              <span>Human-in-the-Loop (HITL) approval</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="action-row">
+          <button class="btn btn-primary" id="btn-run">
+            <i class="fa-solid fa-play"></i> Run Workflow
+          </button>
+          <button class="btn btn-ghost" id="btn-reset">
+            <i class="fa-solid fa-rotate-left"></i> Reset
+          </button>
+        </div>
+
+        <div class="metrics-strip" role="status" aria-live="polite">
+          <div class="metric">
+            <span class="metric-label">Status</span>
+            <span class="metric-value" id="m-status">IDLE</span>
+          </div>
+          <div class="metric">
+            <span class="metric-label">Iterations</span>
+            <span class="metric-value" id="m-iters">0 / 3</span>
+          </div>
+          <div class="metric">
+            <span class="metric-label">Score</span>
+            <span class="metric-value" id="m-score">—</span>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- CENTER: Graph -->
+    <section class="panel" aria-label="LangGraph Execution Flow">
+      <div class="panel-head">
+        <h2><i class="fa-solid fa-network-wired"></i> Execution Graph</h2>
+        <div class="graph-legend">
+          <span class="legend-item"><span class="l-dot active"></span> Active</span>
+          <span class="legend-item"><span class="l-dot done"></span> Done</span>
+          <span class="legend-item"><span class="l-dot paused"></span> HITL</span>
+        </div>
+      </div>
+
+      <div class="graph-canvas">
+        <svg id="graph-svg" viewBox="0 0 760 420" preserveAspectRatio="xMidYMid meet">
+          <defs>
+            <marker id="arr"      viewBox="0 0 8 8" refX="6" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M0,0 L8,4 L0,8 Z" fill="var(--border-mid)" />
+            </marker>
+            <marker id="arr-loop" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M0,0 L8,4 L0,8 Z" fill="var(--amber)" opacity=".7" />
+            </marker>
+          </defs>
+
+          <!-- Edges -->
+          <g class="edges">
+            <!-- START → Supervisor -->
+            <line class="edge" x1="68" y1="210" x2="160" y2="210" marker-end="url(#arr)" />
+            <!-- Supervisor → Researcher -->
+            <path class="edge edge-dashed" d="M210,185 C210,110 310,95 360,95" marker-end="url(#arr)" />
+            <!-- Researcher → Supervisor (return) -->
+            <path class="edge edge-dashed" d="M460,95 C510,95 230,165 230,183" marker-end="url(#arr)" />
+            <!-- Supervisor → Coder -->
+            <line class="edge" x1="260" y1="210" x2="360" y2="210" marker-end="url(#arr)" />
+            <!-- Coder → Reviewer -->
+            <line class="edge" x1="460" y1="210" x2="560" y2="210" marker-end="url(#arr)" />
+            <!-- Reviewer → Coder (reflection loop) -->
+            <path class="edge edge-loop" d="M610,188 C610,140 415,140 415,188" marker-end="url(#arr-loop)" />
+            <!-- Reviewer → Supervisor (pass) -->
+            <path class="edge edge-dashed" d="M610,232 C610,300 230,280 230,235" marker-end="url(#arr)" />
+            <!-- Supervisor → HITL -->
+            <path class="edge edge-dashed" d="M210,235 C210,315 310,330 360,330" marker-end="url(#arr)" />
+            <!-- HITL → END -->
+            <path class="edge" d="M460,330 C540,330 680,280 690,232" marker-end="url(#arr)" />
+          </g>
+
+          <!-- Nodes -->
+
+          <!-- START -->
+          <g class="node-g cap-node" id="node-start">
+            <rect class="node-box" x="20" y="186" width="48" height="48" rx="24" ry="24" />
+            <text class="node-title-text" x="44" y="210">START</text>
+          </g>
+
+          <!-- Supervisor -->
+          <g class="node-g" id="node-supervisor">
+            <rect class="node-box" x="160" y="180" width="100" height="60" />
+            <text class="node-title-text" x="210" y="206">Supervisor</text>
+            <text class="node-sub-text"  x="210" y="224">Router · Planner</text>
+          </g>
+
+          <!-- Researcher -->
+          <g class="node-g" id="node-researcher">
+            <rect class="node-box" x="360" y="65" width="100" height="60" />
+            <text class="node-title-text" x="410" y="91">Researcher</text>
+            <text class="node-sub-text"  x="410" y="109">Web · Retrieval</text>
+          </g>
+
+          <!-- Coder -->
+          <g class="node-g" id="node-coder">
+            <rect class="node-box" x="360" y="180" width="100" height="60" />
+            <text class="node-title-text" x="410" y="206">Coder Agent</text>
+            <text class="node-sub-text"  x="410" y="224">Sandbox · Exec</text>
+          </g>
+
+          <!-- Reviewer -->
+          <g class="node-g" id="node-reviewer">
+            <rect class="node-box" x="560" y="180" width="100" height="60" />
+            <text class="node-title-text" x="610" y="206">Reviewer</text>
+            <text class="node-sub-text"  x="610" y="224">Reflection · QA</text>
+          </g>
+
+          <!-- Approval (HITL) -->
+          <g class="node-g" id="node-approval">
+            <rect class="node-box" x="360" y="300" width="100" height="60" />
+            <text class="node-title-text" x="410" y="326">HITL</text>
+            <text class="node-sub-text"  x="410" y="344">Human Approval</text>
+          </g>
+
+          <!-- END -->
+          <g class="node-g cap-node" id="node-end">
+            <rect class="node-box" x="668" y="186" width="48" height="48" rx="24" ry="24" />
+            <text class="node-title-text" x="692" y="210">END</text>
+          </g>
+
+          <!-- Loop label -->
+          <text x="512" y="133" fill="var(--amber)" font-size="9.5" font-family="Inter" opacity=".75" text-anchor="middle">reflection loop</text>
+
+        </svg>
+      </div>
+    </section>
+
+    <!-- RIGHT: Output -->
+    <section class="panel" aria-label="Step Output">
+      <div class="panel-head">
+        <h2><i class="fa-solid fa-terminal"></i> Output Stream</h2>
+        <button class="btn btn-ghost btn-sm" id="btn-clear-logs" title="Clear log">
+          <i class="fa-regular fa-trash-can"></i>
+        </button>
+      </div>
+
+      <div class="tab-bar" role="tablist">
+        <button class="tab active" data-pane="pane-logs"     role="tab" aria-selected="true"><i class="fa-solid fa-list-check"></i> Logs</button>
+        <button class="tab"        data-pane="pane-code"     role="tab"><i class="fa-solid fa-code"></i> Code</button>
+        <button class="tab"        data-pane="pane-research" role="tab"><i class="fa-solid fa-book-open"></i> Research</button>
+      </div>
+
+      <div class="tab-pane active" id="pane-logs" role="tabpanel">
+        <div class="log-stream" id="log-stream">
+          <div class="log-entry sys">
+            <span class="log-time">init</span>
+            <span class="log-msg">LangGraph engine ready — enter a prompt and click Run.</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="tab-pane" id="pane-code" role="tabpanel">
+        <div class="code-controls">
+          <div class="code-tabs hidden" id="artifact-tabs">
+            <button class="code-tab active" data-file="index.html">index.html</button>
+            <button class="code-tab" data-file="style.css">style.css</button>
+            <button class="code-tab" data-file="script.js">script.js</button>
+          </div>
+          <div class="code-actions">
+            <button class="btn btn-ghost btn-sm hidden" id="btn-copy-code"><i class="fa-regular fa-copy"></i> Copy</button>
+            <button class="btn btn-primary btn-sm hidden" id="btn-preview"><i class="fa-solid fa-desktop"></i> Preview</button>
+          </div>
+        </div>
+        <pre class="code-block" id="code-out"># Generated code will appear here…</pre>
+      </div>
+
+      <div class="tab-pane" id="pane-research" role="tabpanel">
+        <div class="research-block" id="research-out">Research context will appear here once the Research Agent runs.</div>
+      </div>
+
+    </section>
+
+  </main>
+</div>
+
+<!-- ===== HITL MODAL ===== -->
+<div class="modal-wrap hidden" id="hitl-modal" role="dialog" aria-modal="true" aria-labelledby="hitl-title">
+  <div class="modal">
+    <div class="modal-head warn-head">
+      <h3 id="hitl-title"><i class="fa-solid fa-hand"></i> Human Approval Required</h3>
+      <span class="badge badge-warn">Interrupt</span>
+    </div>
+    <div class="modal-body">
+      <p>The graph has paused at a Human-in-the-Loop breakpoint and needs your decision to proceed.</p>
+      <div class="hitl-info">
+        <strong>Agent Output Summary</strong>
+        <p id="hitl-preview">Awaiting summary…</p>
+      </div>
+      <div class="field">
+        <label for="hitl-feedback">Feedback / Steer Instructions <span style="font-weight:400;color:var(--text-faint)">(optional)</span></label>
+        <input type="text" id="hitl-feedback" placeholder="e.g. Add error handling for network timeouts…" />
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-danger"  id="btn-reject"><i class="fa-solid fa-xmark"></i> Reject & Revise</button>
+      <button class="btn btn-success" id="btn-approve"><i class="fa-solid fa-check"></i> Approve & Continue</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== INSPECTOR MODAL ===== -->
+<div class="modal-wrap hidden" id="inspector-modal" role="dialog" aria-modal="true" aria-labelledby="insp-title">
+  <div class="modal modal-xl">
+    <div class="modal-head">
+      <h3 id="insp-title"><i class="fa-solid fa-microscope"></i> State Inspector — Checkpoint History</h3>
+      <button class="btn-close" id="btn-close-inspector" aria-label="Close inspector"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="inspector-layout">
+      <nav class="inspector-nav">
+        <h4>Checkpoints</h4>
+        <ul class="cp-list" id="cp-list"></ul>
+      </nav>
+      <div class="inspector-view">
+        <h4>State Snapshot</h4>
+        <pre class="json-view" id="cp-json">{}</pre>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== PREVIEW MODAL ===== -->
+<div class="modal-wrap hidden" id="preview-modal" role="dialog" aria-modal="true" aria-labelledby="preview-title">
+  <div class="modal modal-xl">
+    <div class="modal-head">
+      <h3 id="preview-title"><i class="fa-solid fa-desktop"></i> Website Preview</h3>
+      <button class="btn-close" id="btn-close-preview" aria-label="Close preview"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="preview-container">
+      <iframe id="preview-frame" sandbox="allow-scripts allow-modals allow-same-origin"></iframe>
+    </div>
+  </div>
+</div>
+
+<script src="/static/app.js?v=2"></script>
+</body>
+</html>
